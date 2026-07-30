@@ -59,9 +59,13 @@ def run_agent_with_tools(llm, system_prompt: str, user_input: str, tools: List[N
     
     for i in range(max_iterations):
         # 调用 LLM
-        response = llm.invoke(messages)
-        content = response.content
-        current_response = content
+        try:
+            response = llm.invoke(messages)
+            content = response.content
+            current_response = content
+        except Exception as e:
+            print(f"❌ LLM 调用失败: {str(e)}")
+            break
         
         # 解析工具调用
         tool_calls = parse_tool_calls(content)
@@ -72,19 +76,26 @@ def run_agent_with_tools(llm, system_prompt: str, user_input: str, tools: List[N
         tool_results = []
         for call in tool_calls:
             print(f"🛠️ 执行工具: {call['name']} 参数: {call['arguments']}")
-            # 在所有工具库中查找匹配的工具并运行
-            # 这里简化处理：直接使用第一个匹配到的 NativeMCPTool 执行
+            tool_found = False
             for tool_box in tools:
-                # 注意：NativeMCPTool 包含多个工具，这里假设它能根据 tool_name 自动处理
-                result = tool_box.run({"tool_name": call['name'], "arguments": call['arguments']})
-                tool_results.append(f"工具 {call['name']} 的返回结果:\n{result}")
+                try:
+                    result = tool_box.run({"tool_name": call['name'], "arguments": call['arguments']})
+                    if result:
+                        tool_results.append(f"工具 {call['name']} 的返回结果:\n{result}")
+                        tool_found = True
+                        break
+                except Exception as e:
+                    print(f"⚠️ 工具 {call['name']} 执行出错: {str(e)}")
+            
+            if not tool_found:
+                tool_results.append(f"错误: 未找到或无法执行工具 {call['name']}")
         
         if not tool_results:
             break
             
         # 将工具结果反馈给 LLM
         messages.append({"role": "assistant", "content": content})
-        messages.append({"role": "user", "content": "\n\n".join(tool_results)})
+        messages.append({"role": "user", "content": "这是工具调用的执行结果，请根据这些信息继续完成任务或给出最终回答：\n\n" + "\n\n".join(tool_results)})
         
     return current_response
 
@@ -292,6 +303,18 @@ class MultiAgentTripPlanner:
             attraction_query, 
             tools=[self.amap_tool]
         )
+        
+        # 如果搜索结果为空或太短，尝试使用通用关键词重试
+        if len(attraction_response) < 100:
+            print("⚠️  景点搜索结果较少，尝试使用通用关键词重试...")
+            retry_query = f"请使用amap_maps_text_search工具搜索{request.city}的著名旅游景点。\n[TOOL_CALL:amap_maps_text_search:keywords=景点,city={request.city}]"
+            attraction_response = run_agent_with_tools(
+                self.llm, 
+                ATTRACTION_AGENT_PROMPT, 
+                retry_query, 
+                tools=[self.amap_tool]
+            )
+            
         print(f"景点搜索结果: {attraction_response[:200]}...\n")
         return {"attractions": attraction_response}
 
@@ -383,11 +406,10 @@ class MultiAgentTripPlanner:
             return self._create_fallback_plan(request)
     
     def _build_attraction_query(self, request: TripRequest) -> str:
-        """构建景点搜索查询 - 直接包含工具调用"""
-        keywords = []
+        """构建景点搜索查询 - 包含所有用户偏好"""
         if request.preferences:
-            # 只取第一个偏好作为关键词
-            keywords = request.preferences[0]
+            # 将所有偏好合并为关键词，用 | 分隔表示“或”或者直接合并
+            keywords = "|".join(request.preferences)
         else:
             keywords = "景点"
 

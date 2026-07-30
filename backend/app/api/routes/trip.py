@@ -69,14 +69,14 @@ async def plan_trip(request: TripRequest):
 async def health_check():
     """健康检查"""
     try:
-        # 检查Agent是否可用
+        # 检查Agent实例是否能成功获取
         agent = get_trip_planner_agent()
         
         return {
             "status": "healthy",
             "service": "trip-planner",
-            "agent_name": agent.agent.name,
-            "tools_count": len(agent.agent.list_tools())
+            "agent_type": "MultiAgentTripPlanner",
+            "has_graph": hasattr(agent, "graph")
         }
     except Exception as e:
         raise HTTPException(

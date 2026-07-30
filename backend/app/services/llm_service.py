@@ -19,11 +19,25 @@ def get_llm() -> ChatOpenAI:
     if _llm_instance is None:
         settings = get_settings()
         
-        # 从环境变量或配置中获取
-        import os
-        api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or settings.openai_api_key
-        base_url = os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_BASE_URL") or settings.openai_base_url
-        model = os.getenv("LLM_MODEL_ID") or os.getenv("OPENAI_MODEL") or settings.openai_model
+        # 优先级: 环境变量 > Settings(llm_*) > Settings(openai_*)
+        api_key = (
+            os.getenv("LLM_API_KEY") 
+            or os.getenv("OPENAI_API_KEY") 
+            or settings.llm_api_key 
+            or settings.openai_api_key
+        )
+        base_url = (
+            os.getenv("LLM_BASE_URL") 
+            or os.getenv("OPENAI_BASE_URL") 
+            or settings.llm_base_url 
+            or settings.openai_base_url
+        )
+        model = (
+            os.getenv("LLM_MODEL_ID") 
+            or os.getenv("OPENAI_MODEL") 
+            or settings.llm_model 
+            or settings.openai_model
+        )
         
         _llm_instance = ChatOpenAI(
             api_key=api_key,

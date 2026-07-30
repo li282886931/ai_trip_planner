@@ -1,20 +1,19 @@
-# HelloAgents智能旅行助手 🌍✈️
+# AI智能旅行助手 🌍✈️
 
-基于HelloAgents框架构建的智能旅行规划助手,集成高德地图MCP服务,提供个性化的旅行计划生成。
+基于多智能体框架构建的智能旅行规划助手，集成高德地图MCP服务，提供个性化的旅行计划生成。
 
 ## ✨ 功能特点
 
-- 🤖 **AI驱动的旅行规划**: 基于HelloAgents框架的SimpleAgent,智能生成详细的多日旅程
-- 🗺️ **高德地图集成**: 通过MCP协议接入高德地图服务,支持景点搜索、路线规划、天气查询
-- 🧠 **智能工具调用**: Agent自动调用高德地图MCP工具,获取实时POI、路线和天气信息
-- 🎨 **现代化前端**: Vue3 + TypeScript + Vite,响应式设计,流畅的用户体验
+- 🤖 **AI驱动的旅行规划**: 基于LangGraph的多智能体协作系统，智能生成详细的多日旅程
+- 🗺️ **高德地图集成**: 通过MCP协议接入高德地图服务，支持景点搜索、路线规划、天气查询
+- 🧠 **智能工具调用**: Agent自动调用高德地图MCP工具，获取实时POI、路线和天气信息
+- 🎨 **现代化前端**: Vue3 + TypeScript + Vite，响应式设计，流畅的用户体验
 - 📱 **完整功能**: 包含住宿、交通、餐饮和景点游览时间推荐
 
 ## 🏗️ 技术栈
 
 ### 后端
-- **框架**: HelloAgents (基于SimpleAgent)
-- **API**: FastAPI
+- **框架**: LangGraph + FastAPI
 - **MCP工具**: amap-mcp-server (高德地图)
 - **LLM**: 支持多种LLM提供商(OpenAI, DeepSeek等)
 
@@ -133,7 +132,7 @@ npm run dev
 2. 点击"生成旅行计划"按钮
 
 3. 系统将:
-   - 调用HelloAgents Agent生成初步计划
+   - 调用多智能体协作系统生成初步计划
    - Agent自动调用高德地图MCP工具搜索景点
    - Agent获取天气信息和路线规划
    - 整合所有信息生成完整行程
@@ -147,29 +146,39 @@ npm run dev
 
 ## 🔧 核心实现
 
-### HelloAgents Agent集成
+### 多智能体协作集成
 
 ```python
-from hello_agents import SimpleAgent, HelloAgentsLLM
-from hello_agents.tools import MCPTool
+from langgraph.graph import StateGraph, END
+from .native_mcp import NativeMCPTool
 
-# 创建高德地图MCP工具
-amap_tool = MCPTool(
+# 创建高德地图原生 MCP 工具
+amap_tool = NativeMCPTool(
     name="amap",
     server_command=["uvx", "amap-mcp-server"],
-    env={"AMAP_MAPS_API_KEY": "your_api_key"},
-    auto_expand=True
+    env={"AMAP_MAPS_API_KEY": "your_api_key"}
 )
 
-# 创建旅行规划Agent
-agent = SimpleAgent(
-    name="旅行规划助手",
-    llm=HelloAgentsLLM(),
-    system_prompt="你是一个专业的旅行规划助手..."
-)
+# 定义工作流状态
+class AgentState(TypedDict):
+    request: TripRequest
+    attractions: str
+    weather: str
+    plan: TripPlan
 
-# 添加工具
-agent.add_tool(amap_tool)
+# 构建 LangGraph 工作流
+workflow = StateGraph(AgentState)
+workflow.add_node("attraction_node", attraction_node_func)
+workflow.add_node("weather_node", weather_node_func)
+workflow.add_node("planner_node", planner_node_func)
+
+workflow.set_entry_point("attraction_node")
+workflow.add_edge("attraction_node", "weather_node")
+workflow.add_edge("weather_node", "planner_node")
+workflow.add_edge("planner_node", END)
+
+# 编译并执行
+app = workflow.compile()
 ```
 
 ### MCP工具调用
@@ -201,12 +210,11 @@ CC BY-NC-SA 4.0
 
 ## 🙏 致谢
 
-- [HelloAgents](https://github.com/datawhalechina/Hello-Agents) - 智能体教程
-- [HelloAgents框架](https://github.com/jjyaoao/HelloAgents) - 智能体框架
 - [高德地图开放平台](https://lbs.amap.com/) - 地图服务
 - [amap-mcp-server](https://github.com/sugarforever/amap-mcp-server) - 高德地图MCP服务器
+- [LangGraph](https://github.com/langchain-ai/langgraph) - 多智能体编排框架
 
 ---
 
-**HelloAgents智能旅行助手** - 让旅行计划变得简单而智能 🌈
+**AI智能旅行助手** - 让旅行计划变得简单而智能 🌈
 

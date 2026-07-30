@@ -254,22 +254,24 @@ const handleSubmit = async () => {
   loadingStatus.value = '正在初始化...'
 
   // 模拟进度更新
+  const steps = [
+    { threshold: 25, status: '🔍 正在搜索景点...' },
+    { threshold: 50, status: '🌤️ 正在查询天气...' },
+    { threshold: 75, status: '🏨 正在推荐酒店...' },
+    { threshold: 95, status: '📋 正在生成行程计划...' }
+  ]
+  
   const progressInterval = setInterval(() => {
-    if (loadingProgress.value < 90) {
-      loadingProgress.value += 10
+    if (loadingProgress.value < 95) {
+      // 进度增加量随接近 95% 而减小
+      const increment = Math.max(1, Math.floor((95 - loadingProgress.value) / 10))
+      loadingProgress.value += increment
 
       // 更新状态文本
-      if (loadingProgress.value <= 30) {
-        loadingStatus.value = '🔍 正在搜索景点...'
-      } else if (loadingProgress.value <= 50) {
-        loadingStatus.value = '🌤️ 正在查询天气...'
-      } else if (loadingProgress.value <= 70) {
-        loadingStatus.value = '🏨 正在推荐酒店...'
-      } else {
-        loadingStatus.value = '📋 正在生成行程计划...'
-      }
+      const currentStep = steps.find(s => loadingProgress.value <= s.threshold) || steps[steps.length - 1]
+      loadingStatus.value = currentStep.status
     }
-  }, 500)
+  }, 800)
 
   try {
     const requestData: TripFormData = {

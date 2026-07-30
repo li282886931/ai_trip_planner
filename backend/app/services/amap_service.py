@@ -68,12 +68,43 @@ class AmapService:
             })
             
             # 解析结果
-            # 注意: MCP工具返回的是字符串,需要解析
-            # 这里简化处理,实际应该解析JSON
-            print(f"POI搜索结果: {result[:200]}...")  # 打印前200字符
+            import json
+            import re
             
-            # TODO: 解析实际的POI数据
-            return []
+            # 尝试从结果中提取JSON
+            json_match = re.search(r'\[.*\]|\{.*\}', result, re.DOTALL)
+            if not json_match:
+                print(f"⚠️  POI搜索结果未包含有效的JSON: {result[:100]}...")
+                return []
+                
+            data = json.loads(json_match.group())
+            pois = []
+            
+            # 高德地图工具返回的通常是包含 pois 列表的对象
+            poi_list = data.get("pois", []) if isinstance(data, dict) else data
+            
+            for item in poi_list:
+                try:
+                    # 解析坐标 "116.473168,39.993015"
+                    lon, lat = 0.0, 0.0
+                    if "location" in item and isinstance(item["location"], str):
+                        coords = item["location"].split(',')
+                        if len(coords) == 2:
+                            lon, lat = float(coords[0]), float(coords[1])
+                    
+                    pois.append(POIInfo(
+                        id=item.get("id", ""),
+                        name=item.get("name", ""),
+                        type=item.get("type", ""),
+                        address=item.get("address", "") if isinstance(item.get("address"), str) else "",
+                        location=Location(longitude=lon, latitude=lat),
+                        tel=item.get("tel", "") if isinstance(item.get("tel"), str) else None
+                    ))
+                except (ValueError, KeyError, TypeError) as e:
+                    print(f"⚠️  解析单个POI项失败: {str(e)}")
+                    continue
+            
+            return pois
             
         except Exception as e:
             print(f"❌ POI搜索失败: {str(e)}")
@@ -99,10 +130,31 @@ class AmapService:
                 }
             })
             
-            print(f"天气查询结果: {result[:200]}...")
+            import json
+            import re
             
-            # TODO: 解析实际的天气数据
-            return []
+            json_match = re.search(r'\[.*\]|\{.*\}', result, re.DOTALL)
+            if not json_match:
+                return []
+                
+            data = json.loads(json_match.group())
+            weather_list = []
+            
+            # 处理高德天气返回结构
+            forecasts = data.get("forecasts", []) if isinstance(data, dict) else []
+            if forecasts:
+                for cast in forecasts[0].get("casts", []):
+                    weather_list.append(WeatherInfo(
+                        date=cast.get("date", ""),
+                        day_weather=cast.get("dayweather", ""),
+                        night_weather=cast.get("nightweather", ""),
+                        day_temp=cast.get("daytemp", 0),
+                        night_temp=cast.get("nighttemp", 0),
+                        wind_direction=cast.get("daywind", ""),
+                        wind_power=cast.get("daypower", "")
+                    ))
+            
+            return weather_list
             
         except Exception as e:
             print(f"❌ 天气查询失败: {str(e)}")
@@ -165,10 +217,14 @@ class AmapService:
                 "arguments": arguments
             })
             
-            print(f"路线规划结果: {result[:200]}...")
+            import json
+            import re
             
-            # TODO: 解析实际的路线数据
-            return {}
+            json_match = re.search(r'\{.*\}', result, re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group())
+            
+            return {"raw": result}
             
         except Exception as e:
             print(f"❌ 路线规划失败: {str(e)}")
@@ -196,9 +252,19 @@ class AmapService:
                 "arguments": arguments
             })
 
-            print(f"地理编码结果: {result[:200]}...")
+            import json
+            import re
+            
+            json_match = re.search(r'\{.*\}', result, re.DOTALL)
+            if json_match:
+                data = json.loads(json_match.group())
+                geocodes = data.get("geocodes", [])
+                if geocodes:
+                    loc_str = geocodes[0].get("location", "")
+                    if loc_str:
+                        lon, lat = loc_str.split(',')
+                        return Location(longitude=float(lon), latitude=float(lat))
 
-            # TODO: 解析实际的坐标数据
             return None
 
         except Exception as e:
